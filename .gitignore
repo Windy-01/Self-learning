@@ -5,6 +5,9 @@ target/
 !**/src/main/**/target/
 !**/src/test/**/target/
 
+### python ###
+/venv/
+
 ### STS ###
 .apt_generated
 .classpath
