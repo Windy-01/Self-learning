@@ -1,0 +1,6 @@
+spring:
+    application:
+        name: selflearning
+
+server:
+  port: 11451
