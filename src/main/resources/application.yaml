@@ -8,6 +8,7 @@ spring:
         user:
             name: admin
             password: admin123
+            roles: admin
     datasource:
         url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:selflearning}?${DB_PARAMETERS:useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true}
         username: ${DB_USERNAME}
@@ -26,9 +27,9 @@ spring:
     #                 enabled: true
 
 minio:
-    endpoint: http://127.0.0.1:9000
-    access-key: admin
-    secret-key: password
+    endpoint: ${MINIO_ENDPOINT}
+    access-key: ${MINIO_ACCESSKEY}
+    secret-key: ${MINIO_SECRETKEY}
 
 springdoc:
     api-docs:
