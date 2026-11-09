@@ -2,6 +2,7 @@ HELP.md
 target/
 .mvn
 .github
+.workbuddy-ai
 !**/src/main/**/target/
 !**/src/test/**/target/
 

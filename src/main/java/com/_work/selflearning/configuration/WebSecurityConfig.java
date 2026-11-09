@@ -11,7 +11,7 @@ import org.springframework.security.web.SecurityFilterChain;
 @EnableWebSecurity 
 public class WebSecurityConfig {
     @Bean
-	public SecurityFilterChain securedFilterChain(HttpSecurity http) throws Exception {
+	public SecurityFilterChain exampleFilterChain(HttpSecurity http) throws Exception {
         http
             .securityMatcher("/**")
             .authorizeHttpRequests((authorize) -> authorize
