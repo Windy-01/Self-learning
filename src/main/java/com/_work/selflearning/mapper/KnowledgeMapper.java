@@ -1,0 +1,8 @@
+package com._work.selflearning.mapper;
+
+import org.apache.ibatis.annotations.Mapper;
+
+@Mapper 
+public class KnowledgeMapper {
+    
+}
