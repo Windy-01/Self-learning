@@ -6,11 +6,19 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com._work.selflearning.service.LabelService;
+
 @RestController 
 @RequestMapping("/api/label")
-public class LabelController {
+public class LabelController { 
+    private final LabelService label;
+
+    public LabelController(LabelService label) {
+        this.label = label;
+    }
+
     @GetMapping("")
-    public ResponseEntity<?> label(@RequestParam String param) throws Exception {
+    public ResponseEntity<?> label() throws Exception {
         return ResponseEntity.ok(null);
     }
     

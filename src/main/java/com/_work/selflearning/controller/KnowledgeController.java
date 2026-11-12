@@ -2,6 +2,9 @@ package com._work.selflearning.controller;
 
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import com._work.selflearning.service.KnowledgeService;
+
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -9,14 +12,25 @@ import org.springframework.web.bind.annotation.RequestParam;
 
 @RestController 
 @RequestMapping("/api/knowledge")
-public class KnowledgeController {
+public class KnowledgeController { 
+    private final KnowledgeService knowledge;
+
+    public KnowledgeController(KnowledgeService knowledge) {
+        this.knowledge = knowledge;
+    }
+
     @GetMapping("")
-    public ResponseEntity<?> knowledge(@RequestParam String param) throws Exception {
+    public ResponseEntity<?> knowledge() throws Exception {
+        return ResponseEntity.ok(null);
+    }
+
+    @GetMapping("/mine")
+    public ResponseEntity<?> mine() throws Exception {
         return ResponseEntity.ok(null);
     }
 
     @GetMapping("statistics")
-    public ResponseEntity<?> statistics(@RequestParam String statistics) throws Exception {
+    public ResponseEntity<?> statistics() throws Exception {
         return ResponseEntity.ok(null);
     }
     
