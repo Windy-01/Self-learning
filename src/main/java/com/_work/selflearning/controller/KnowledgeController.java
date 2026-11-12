@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com._work.selflearning.service.KnowledgeService;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 
@@ -44,4 +45,7 @@ public class KnowledgeController {
         return ResponseEntity.ok(null);
     }
 
+    private Long getUserID(){
+        return Long.valueOf(SecurityContextHolder.getContext().getAuthentication().getPrincipal().toString());
+    }
 }

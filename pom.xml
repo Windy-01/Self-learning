@@ -96,6 +96,12 @@
 			<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
 			<version>3.1.0</version>
 		</dependency>
+
+	<!-- OAuth -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-security-oauth2-client</artifactId>
+		</dependency>
 	</dependencies>
 
 	<build>
@@ -110,10 +116,7 @@
 
 
 	<dependencyManagement>
-	
-
 		<dependencies>
-		
 
 			<dependency>
 				<groupId>org.eclipse.parsson</groupId>
@@ -122,6 +125,5 @@
 			</dependency>
 
 		</dependencies>
-
 	</dependencyManagement>
 </project>
