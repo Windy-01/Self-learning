@@ -31,6 +31,11 @@ public class QuestionControlller {
         return ResponseEntity.ok(null);
     }
 
+    @PostMapping("/img/upload")
+    public ResponseEntity<?> imgUpload(@RequestPart("img") MultipartFile img) throws Exception {
+        return ResponseEntity.ok(null);
+    }
+
     @PostMapping("/upload")
     public ResponseEntity<?> upload(@RequestPart("file") MultipartFile file,
                                     @RequestBody String Context) throws Exception {
