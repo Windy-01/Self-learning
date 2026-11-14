@@ -5,6 +5,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.PostMapping;
 
 import com._work.selflearning.service.LabelService;
 
@@ -22,12 +23,12 @@ public class LabelController {
         return ResponseEntity.ok(null);
     }
     
-    @GetMapping("search")
+    @GetMapping("/search")
     public ResponseEntity<?> search(@RequestParam String quary) throws Exception {
         return ResponseEntity.ok(null);
     }
 
-    @GetMapping("create")
+    @PostMapping("/create")
     public ResponseEntity<?> create(@RequestParam String param) throws Exception {
         return ResponseEntity.ok(null);
     }

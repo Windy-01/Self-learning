@@ -60,7 +60,7 @@
 	<!-- ElasticSearch -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-data-elasticsearch</artifactId>
+			<artifactId>spring-boot-starter-elasticsearch</artifactId>
 		</dependency>
 
 	<!-- MySQL -->

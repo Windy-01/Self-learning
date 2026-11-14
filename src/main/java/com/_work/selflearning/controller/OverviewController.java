@@ -23,7 +23,7 @@ public class OverviewController {
         this.overview = overview;
     }
 
-    @GetMapping("/generate")
+    @PostMapping("/generate")
     public ResponseEntity<?> generate(@RequestParam(required=false) String number, 
                                       @RequestParam(required=false) String label) throws Exception {
         return ResponseEntity.ok(null);

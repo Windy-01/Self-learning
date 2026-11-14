@@ -9,6 +9,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.PostMapping;
 
 
 @RestController 
@@ -30,17 +31,17 @@ public class KnowledgeController {
         return ResponseEntity.ok(null);
     }
 
-    @GetMapping("statistics")
+    @GetMapping("/statistics")
     public ResponseEntity<?> statistics() throws Exception {
         return ResponseEntity.ok(null);
     }
     
-    @GetMapping("search")
+    @GetMapping("/search")
     public ResponseEntity<?> search(@RequestParam String quary) throws Exception {
         return ResponseEntity.ok(null);
     }
 
-    @GetMapping("create")
+    @PostMapping("/create")
     public ResponseEntity<?> create(@RequestParam String quary) throws Exception {
         return ResponseEntity.ok(null);
     }
