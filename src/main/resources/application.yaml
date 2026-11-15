@@ -35,6 +35,7 @@ mybatis:
         map-underscore-to-camel-case: true
 
 minio:
+    bucket: ${MINIO_BUCKET:selflearning}
     endpoint: ${MINIO_ENDPOINT}
     access-key: ${MINIO_ACCESSKEY}
     secret-key: ${MINIO_SECRETKEY}

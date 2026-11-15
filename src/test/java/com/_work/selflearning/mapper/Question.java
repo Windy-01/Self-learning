@@ -1,7 +1,5 @@
 package com._work.selflearning.mapper;
 
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-
 import java.util.List;
 
 import org.junit.jupiter.api.MethodOrderer;

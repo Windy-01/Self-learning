@@ -5,7 +5,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import io.minio.MinioClient;
+import lombok.Data;
 
+@Data 
 @Configuration 
 public class MinIOConfig {
     @Value("${minio.endpoint}")
@@ -14,6 +16,8 @@ public class MinIOConfig {
     private String accessKey;
     @Value("${minio.secret-key}")
     private String secretKey;
+    @Value("${minio.bucket}")
+    private String bucket;
 
     @Bean
     public MinioClient minioClient(){
