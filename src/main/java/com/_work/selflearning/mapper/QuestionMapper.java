@@ -1,15 +1,190 @@
 package com._work.selflearning.mapper;
 
+import java.util.List;
+
+import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Options;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Result;
+import org.apache.ibatis.annotations.ResultMap;
+import org.apache.ibatis.annotations.Results;
+import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 
+import com._work.selflearning.entity.QuestionAnswerEntity;
+import com._work.selflearning.entity.QuestionBatchEntity;
 import com._work.selflearning.entity.QuestionEntity;
 
-@Mapper 
+/**
+ * 题目域：question（题干）、questionanswer（答案）、questionbatch（上传批次）。
+ *
+ * 约定：
+ * 1. 所有按题目读写的语句都带 userid 条件，防止不同学生数据串联；
+ * 2. 实体字段是下划线命名，而全局开启了 map-underscore-to-camel-case，
+ *    自动映射会把 question_id 转成 questionId 导致映射不上，因此每个实体显式声明一次 @Results。
+ */
+@Mapper
 public interface QuestionMapper {
-    @Insert("INSERT INTO `question`(userid, content) VALUES(#{userid}, #{content})")
+
+    // ---------------- question ----------------
+
+    @Insert("""
+        INSERT INTO `question`(userid, source_batch_id, content, image_keys, status, source)
+        VALUES(#{userid}, #{source_batch_id}, #{content}, #{image_keys},
+               IFNULL(#{status}, 'unresolved'), #{source})
+        """)
+    @Options(useGeneratedKeys = true, keyProperty = "question_id")
     int newQuestion(QuestionEntity entity);
 
-    // @Update()
-    // int
+    @Select("""
+        SELECT question_id, userid, source_batch_id, content, image_keys, status, source, created_at, updated_at
+        FROM `question`
+        WHERE question_id = #{question_id} AND userid = #{userid}
+        """)
+    @Results(id = "questionResult", value = {
+        @Result(column = "question_id", property = "question_id"),
+        @Result(column = "userid", property = "userid"),
+        @Result(column = "source_batch_id", property = "source_batch_id"),
+        @Result(column = "content", property = "content"),
+        @Result(column = "image_keys", property = "image_keys"),
+        @Result(column = "status", property = "status"),
+        @Result(column = "source", property = "source"),
+        @Result(column = "created_at", property = "created_at"),
+        @Result(column = "updated_at", property = "updated_at")
+    })
+    QuestionEntity getQuestion(@Param("userid") Long userid, @Param("question_id") Long question_id);
+
+    /** 按学生列出题目；status 传 null 表示不按解决状态过滤。 */
+    @Select("""
+        <script>
+        SELECT question_id, userid, source_batch_id, content, image_keys, status, source, created_at, updated_at
+        FROM `question`
+        WHERE userid = #{userid}
+        <if test='status != null'> AND status = #{status} </if>
+        ORDER BY question_id DESC
+        </script>
+        """)
+    @ResultMap("questionResult")
+    List<QuestionEntity> listQuestions(@Param("userid") Long userid, @Param("status") String status);
+
+    /** 一次上传/导入批次内的全部题目，按生成顺序返回。 */
+    @Select("""
+        SELECT question_id, userid, source_batch_id, content, image_keys, status, source, created_at, updated_at
+        FROM `question`
+        WHERE userid = #{userid} AND source_batch_id = #{source_batch_id}
+        ORDER BY question_id
+        """)
+    @ResultMap("questionResult")
+    List<QuestionEntity> listQuestionsByBatch(@Param("userid") Long userid,
+                                              @Param("source_batch_id") Long source_batch_id);
+
+    /** 全字段更新题目；created_at 不覆盖。 */
+    @Update("""
+        UPDATE `question`
+        SET source_batch_id = #{source_batch_id},
+            content = #{content},
+            image_keys = #{image_keys},
+            status = IFNULL(#{status}, status),
+            source = #{source}
+        WHERE question_id = #{question_id} AND userid = #{userid}
+        """)
+    int updateQuestion(QuestionEntity entity);
+
+    /** 只切换解决状态（未解决/已解决）。 */
+    @Update("""
+        UPDATE `question`
+        SET status = #{status}
+        WHERE question_id = #{question_id} AND userid = #{userid}
+        """)
+    int updateQuestionStatus(@Param("userid") Long userid,
+                             @Param("question_id") Long question_id,
+                             @Param("status") String status);
+
+    @Delete("DELETE FROM `question` WHERE question_id = #{question_id} AND userid = #{userid}")
+    int deleteQuestion(@Param("userid") Long userid, @Param("question_id") Long question_id);
+
+    // ---------------- questionanswer ----------------
+
+    @Insert("""
+        INSERT INTO `questionanswer`(question_id, content, image_keys, version)
+        VALUES(#{question_id}, #{content}, #{image_keys}, IFNULL(#{version}, 1))
+        """)
+    int newQuestionAnswer(QuestionAnswerEntity entity);
+
+    @Select("""
+        SELECT question_id, content, image_keys, version, created_at, updated_at
+        FROM `questionanswer`
+        WHERE question_id = #{question_id}
+        """)
+    @Results(id = "questionAnswerResult", value = {
+        @Result(column = "question_id", property = "question_id"),
+        @Result(column = "content", property = "content"),
+        @Result(column = "image_keys", property = "image_keys"),
+        @Result(column = "version", property = "version"),
+        @Result(column = "created_at", property = "created_at"),
+        @Result(column = "updated_at", property = "updated_at")
+    })
+    QuestionAnswerEntity getQuestionAnswer(@Param("question_id") Long question_id);
+
+    /** 覆盖答案内容并把 version 自增，便于判断答案是否在复习卷生成后被改过。 */
+    @Update("""
+        UPDATE `questionanswer`
+        SET content = #{content},
+            image_keys = #{image_keys},
+            version = version + 1
+        WHERE question_id = #{question_id}
+        """)
+    int updateQuestionAnswer(QuestionAnswerEntity entity);
+
+    @Delete("DELETE FROM `questionanswer` WHERE question_id = #{question_id}")
+    int deleteQuestionAnswer(@Param("question_id") Long question_id);
+
+    // ---------------- questionbatch ----------------
+
+    @Insert("""
+        INSERT INTO `questionbatch`(userid, source_name, source_type, original_image_keys)
+        VALUES(#{userid}, #{source_name}, IFNULL(#{source_type}, 'photo'), #{original_image_keys})
+        """)
+    @Options(useGeneratedKeys = true, keyProperty = "source_batch_id")
+    int newQuestionBatch(QuestionBatchEntity entity);
+
+    @Select("""
+        SELECT source_batch_id, userid, source_name, source_type, original_image_keys, created_at
+        FROM `questionbatch`
+        WHERE source_batch_id = #{source_batch_id} AND userid = #{userid}
+        """)
+    @Results(id = "questionBatchResult", value = {
+        @Result(column = "source_batch_id", property = "source_batch_id"),
+        @Result(column = "userid", property = "userid"),
+        @Result(column = "source_name", property = "source_name"),
+        @Result(column = "source_type", property = "source_type"),
+        @Result(column = "original_image_keys", property = "original_image_keys"),
+        @Result(column = "created_at", property = "created_at")
+    })
+    QuestionBatchEntity getQuestionBatch(@Param("userid") Long userid,
+                                         @Param("source_batch_id") Long source_batch_id);
+
+    @Select("""
+        SELECT source_batch_id, userid, source_name, source_type, original_image_keys, created_at
+        FROM `questionbatch`
+        WHERE userid = #{userid}
+        ORDER BY source_batch_id DESC
+        """)
+    @ResultMap("questionBatchResult")
+    List<QuestionBatchEntity> listQuestionBatches(@Param("userid") Long userid);
+
+    @Update("""
+        UPDATE `questionbatch`
+        SET source_name = #{source_name},
+            source_type = IFNULL(#{source_type}, source_type),
+            original_image_keys = #{original_image_keys}
+        WHERE source_batch_id = #{source_batch_id} AND userid = #{userid}
+        """)
+    int updateQuestionBatch(QuestionBatchEntity entity);
+
+    /** 批次删除只删批次记录；question.source_batch_id 允许悬空，题目本身不受影响。 */
+    @Delete("DELETE FROM `questionbatch` WHERE source_batch_id = #{source_batch_id} AND userid = #{userid}")
+    int deleteQuestionBatch(@Param("userid") Long userid, @Param("source_batch_id") Long source_batch_id);
 }
