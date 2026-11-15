@@ -9,7 +9,7 @@ import org.junit.jupiter.api.TestMethodOrder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
-import com._work.selflearning.entity.Question;
+import com._work.selflearning.entity.QuestionContent;
 
 import co.elastic.clients.elasticsearch.ElasticsearchClient;
 import co.elastic.clients.elasticsearch.core.GetResponse;
@@ -25,7 +25,7 @@ public class ESTest {
     @Autowired 
     private ElasticsearchClient esClient;
     
-    Question question = new Question(null, Long.valueOf(1145), "choice", "", "Test Context Origin", List.of());
+    QuestionContent question = new QuestionContent(null, Long.valueOf(1145), "choice", "", "Test Context Origin", List.of());
 
     @Test 
     @Order(1)
@@ -41,7 +41,7 @@ public class ESTest {
     void insert() throws Exception {
         IndexResponse res = esClient.index(i -> i
             .index("test")
-            .id(question.getQuestion_id())
+            .id(question.getQuestion_id().toString())
             .document(question)
         );
         System.out.println("id:"+res.id());
@@ -50,13 +50,13 @@ public class ESTest {
     @Test
     @Order(3)
     void get() throws Exception {
-        GetResponse<Question> res = esClient.get(g -> g
+        GetResponse<QuestionContent> res = esClient.get(g -> g
             .index("test")
-            .id(question.getQuestion_id()),
-            Question.class
+            .id(question.getQuestion_id().toString()),
+            QuestionContent.class
         );
         if (res.found()) {
-            Question aimDoc = res.source();
+            QuestionContent aimDoc = res.source();
             System.out.println("id:"+aimDoc.getQuestion_id()+"\tcontext:"+aimDoc.getStem_markup());
         }
 
@@ -65,14 +65,14 @@ public class ESTest {
     @Test 
     @Order(4)
     void update() throws Exception {
-        Question tQues = new Question("qwerty", Long.valueOf(1145), "choice", "", "Test Context Origin", List.of(new Question.option("A.","A word"), new Question.option("B.", "Blank")));
-        UpdateResponse<Question> res = esClient.update(u -> u
+        QuestionContent tQues = new QuestionContent(1L, 1L, "choice", "", "Test Context Origin", List.of(new QuestionContent.Option("A.","A word"), new QuestionContent.Option("B.", "Blank")));
+        UpdateResponse<QuestionContent> res = esClient.update(u -> u
             .index("test")
-            .id(question.getQuestion_id())
+            .id(question.getQuestion_id().toString())
             // .docAsUpsert(tdoc)
             .doc(tQues)
             .upsert(tQues), 
-            Question.class
+            QuestionContent.class
         );
     }
 
@@ -81,7 +81,7 @@ public class ESTest {
     void delete() throws Exception {
         esClient.delete(d -> d
             .index("test")
-            .id(question.getQuestion_id())
+            .id(question.getQuestion_id().toString())
         );
         System.out.println("Sucessed delete!");
     }
@@ -89,7 +89,7 @@ public class ESTest {
     @Test 
     @Order(6)
     void search() throws Exception {
-        SearchResponse<Question> res = esClient.search(s -> s
+        SearchResponse<QuestionContent> res = esClient.search(s -> s
             .index("test")
             .query(q -> q
                 .match(m -> m
@@ -97,18 +97,18 @@ public class ESTest {
                     .query("Test")
                 )
             ),
-            Question.class
+            QuestionContent.class
         );
-        List<Question> tQues = res.hits().hits().stream()
+        List<QuestionContent> tQues = res.hits().hits().stream()
             // .map(Hit::source)
             .map(hit -> {
-                Question q = hit.source();
-                q.setQuestion_id(hit.id());
+                QuestionContent q = hit.source();
+                q.setQuestion_id(Long.valueOf(hit.id()));
                 return q;
             })
             .toList();
         System.out.println("result num:"+tQues.size());
-        for(Question t : tQues) {
+        for(QuestionContent t : tQues) {
             System.out.println("id:"+t.getQuestion_id()+"\tcontext:"+t.getStem_markup());
         }
     }

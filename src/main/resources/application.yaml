@@ -30,6 +30,10 @@ spring:
         username: ${ES_USERNAME}
         password: ${ES_PASSWORD}
 
+mybatis:
+    configuration:
+        map-underscore-to-camel-case: true
+
 minio:
     endpoint: ${MINIO_ENDPOINT}
     access-key: ${MINIO_ACCESSKEY}
