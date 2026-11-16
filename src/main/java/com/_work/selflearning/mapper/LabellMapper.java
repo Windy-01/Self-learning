@@ -13,6 +13,7 @@ import org.apache.ibatis.annotations.Results;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
+import com._work.selflearning.entity.LabelStat;
 import com._work.selflearning.entity.QuestionTagEntity;
 import com._work.selflearning.entity.TagEntity;
 
@@ -58,6 +59,17 @@ public interface LabellMapper {
     @ResultMap("tagResult")
     List<TagEntity> listTags(@Param("userid") Long userid);
 
+    /** 按名称模糊搜索（自己的 + 系统预置），用于标签选择器输入联想。 */
+    @Select("""
+        SELECT tag_id, userid, name
+        FROM `tag`
+        WHERE (userid = #{userid} OR userid = 0)
+          AND name LIKE CONCAT('%', #{keyword}, '%')
+        ORDER BY tag_id
+        """)
+    @ResultMap("tagResult")
+    List<TagEntity> searchTags(@Param("userid") Long userid, @Param("keyword") String keyword);
+
     /** 某道题挂的标签，用于题目详情展示。 */
     @Select("""
         SELECT t.tag_id, t.userid, t.name
@@ -94,4 +106,31 @@ public interface LabellMapper {
     /** 合并标签或删除标签时的关联清理。 */
     @Delete("DELETE FROM `questiontag` WHERE tag_id = #{tag_id}")
     int deleteQuestionTagsByTag(@Param("tag_id") Long tag_id);
+
+    /** 合并标签：把源标签的题目关联整体迁到目标标签，已存在的关系忽略。 */
+    @Insert("""
+        INSERT IGNORE INTO `questiontag`(question_id, tag_id)
+        SELECT question_id, #{to_tag_id} FROM `questiontag` WHERE tag_id = #{from_tag_id}
+        """)
+    int moveQuestionTags(@Param("from_tag_id") Long from_tag_id, @Param("to_tag_id") Long to_tag_id);
+
+    /**
+     * 每个标签下当前学生的题目数量（管理端统计）。
+     * 只统计挂了题目的标签，没有题目的标签不出现在结果里。
+     */
+    @Select("""
+        SELECT t.tag_id, t.name, COUNT(DISTINCT qt.question_id) AS question_count
+        FROM `tag` t
+        JOIN `questiontag` qt ON qt.tag_id = t.tag_id
+        JOIN `question` q ON q.question_id = qt.question_id AND q.userid = #{userid}
+        WHERE t.userid = #{userid} OR t.userid = 0
+        GROUP BY t.tag_id, t.name
+        ORDER BY question_count DESC, t.tag_id
+        """)
+    @Results(id = "labelStatResult", value = {
+        @Result(column = "tag_id", property = "tag_id"),
+        @Result(column = "name", property = "name"),
+        @Result(column = "question_count", property = "question_count")
+    })
+    List<LabelStat> statistics(@Param("userid") Long userid);
 }

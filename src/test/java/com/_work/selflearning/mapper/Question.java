@@ -30,4 +30,8 @@ public class Question {
         System.out.println("content:"+content.toString());
     }
     
+    @Test 
+    void update() {
+        mapper.updateQuestionStatus(1L,6L,"resolved");
+    }
 }

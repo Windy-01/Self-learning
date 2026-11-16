@@ -80,6 +80,36 @@ public interface QuestionMapper {
     List<QuestionEntity> listQuestionsByBatch(@Param("userid") Long userid,
                                               @Param("source_batch_id") Long source_batch_id);
 
+    /**
+     * 复习卷抽题：按标签/知识点筛选当前学生的题目，得分率低的优先，没做过的排在做过之后。
+     * tag_id / knowledge_point_id 传 null 表示不按该维度过滤。
+     */
+    @Select("""
+        <script>
+        SELECT q.question_id, q.userid, q.source_batch_id, q.content, q.image_keys, q.status,
+               q.source, q.created_at, q.updated_at
+        FROM `question` q
+        LEFT JOIN `questionstat` qs ON qs.question_id = q.question_id AND qs.userid = #{userid}
+        WHERE q.userid = #{userid}
+        <if test='tag_id != null'>
+            AND EXISTS (SELECT 1 FROM `questiontag` qt
+                        WHERE qt.question_id = q.question_id AND qt.tag_id = #{tag_id})
+        </if>
+        <if test='knowledge_point_id != null'>
+            AND EXISTS (SELECT 1 FROM `questionknowledgepoint` qkp
+                        WHERE qkp.question_id = q.question_id
+                          AND qkp.knowledge_point_id = #{knowledge_point_id})
+        </if>
+        ORDER BY qs.score_rate IS NULL, qs.score_rate ASC, q.question_id DESC
+        LIMIT #{limit}
+        </script>
+        """)
+    @ResultMap("questionResult")
+    List<QuestionEntity> listQuestionsForReview(@Param("userid") Long userid,
+                                                @Param("tag_id") Long tag_id,
+                                                @Param("knowledge_point_id") Long knowledge_point_id,
+                                                @Param("limit") Integer limit);
+
     /** 全字段更新题目；created_at 不覆盖。 */
     @Update("""
         UPDATE `question`
@@ -127,6 +157,18 @@ public interface QuestionMapper {
         @Result(column = "updated_at", property = "updated_at")
     })
     QuestionAnswerEntity getQuestionAnswer(@Param("question_id") Long question_id);
+
+    /** 批量取答案，生成复习卷写快照时用，避免逐题查询。 */
+    @Select("""
+        <script>
+        SELECT question_id, content, image_keys, version, created_at, updated_at
+        FROM `questionanswer`
+        WHERE question_id IN
+        <foreach collection="question_ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+        </script>
+        """)
+    @ResultMap("questionAnswerResult")
+    List<QuestionAnswerEntity> listQuestionAnswers(@Param("question_ids") List<Long> question_ids);
 
     /** 覆盖答案内容并把 version 自增，便于判断答案是否在复习卷生成后被改过。 */
     @Update("""

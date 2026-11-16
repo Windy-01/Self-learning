@@ -14,6 +14,7 @@ import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
 import com._work.selflearning.entity.KnowledgePointEntity;
+import com._work.selflearning.entity.KnowledgeStat;
 import com._work.selflearning.entity.QuestionKnowledgePointEntity;
 
 /**
@@ -61,6 +62,28 @@ public interface KnowledgeMapper {
         """)
     @ResultMap("knowledgePointResult")
     List<KnowledgePointEntity> listKnowledgePoints(@Param("userid") Long userid);
+
+    /** 只取当前学生自己创建的知识点，不含系统预置。 */
+    @Select("""
+        SELECT knowledge_point_id, userid, name
+        FROM `knowledgepoint`
+        WHERE userid = #{userid}
+        ORDER BY knowledge_point_id
+        """)
+    @ResultMap("knowledgePointResult")
+    List<KnowledgePointEntity> listOwnKnowledgePoints(@Param("userid") Long userid);
+
+    /** 按名称模糊搜索（自己的 + 系统预置），用于知识点选择器输入联想。 */
+    @Select("""
+        SELECT knowledge_point_id, userid, name
+        FROM `knowledgepoint`
+        WHERE (userid = #{userid} OR userid = 0)
+          AND name LIKE CONCAT('%', #{keyword}, '%')
+        ORDER BY knowledge_point_id
+        """)
+    @ResultMap("knowledgePointResult")
+    List<KnowledgePointEntity> searchKnowledgePoints(@Param("userid") Long userid,
+                                                     @Param("keyword") String keyword);
 
     /** 某道题挂的知识点。 */
     @Select("""
@@ -110,4 +133,39 @@ public interface KnowledgeMapper {
     /** 删除知识点时的关联清理。 */
     @Delete("DELETE FROM `questionknowledgepoint` WHERE knowledge_point_id = #{knowledge_point_id}")
     int deleteQuestionKnowledgePointsByKnowledgePoint(@Param("knowledge_point_id") Long knowledge_point_id);
+
+    // ---------------- 聚合 ----------------
+
+    /**
+     * 知识点掌握度：按知识点汇总当前学生的题目数、已评分作答次数与累计得分。
+     *
+     * 只统计当前学生的题目（q.userid）与该学生的统计行（qs.userid），
+     * 没有作答记录的知识点也会出现，score_rate 为 null 表示还没做过。
+     */
+    @Select("""
+        SELECT kp.knowledge_point_id,
+               kp.name,
+               COUNT(DISTINCT qkp.question_id)                                AS question_count,
+               IFNULL(SUM(qs.attempt_count), 0)                               AS attempt_count,
+               IFNULL(SUM(qs.total_score), 0)                                 AS total_score,
+               IFNULL(SUM(qs.total_max_score), 0)                             AS total_max_score,
+               SUM(qs.total_score) / NULLIF(SUM(qs.total_max_score), 0)       AS score_rate
+        FROM `knowledgepoint` kp
+        JOIN `questionknowledgepoint` qkp ON qkp.knowledge_point_id = kp.knowledge_point_id
+        JOIN `question` q ON q.question_id = qkp.question_id AND q.userid = #{userid}
+        LEFT JOIN `questionstat` qs ON qs.question_id = qkp.question_id AND qs.userid = #{userid}
+        WHERE kp.userid = #{userid} OR kp.userid = 0
+        GROUP BY kp.knowledge_point_id, kp.name
+        ORDER BY score_rate IS NULL, score_rate ASC
+        """)
+    @Results(id = "knowledgeStatResult", value = {
+        @Result(column = "knowledge_point_id", property = "knowledge_point_id"),
+        @Result(column = "name", property = "name"),
+        @Result(column = "question_count", property = "question_count"),
+        @Result(column = "attempt_count", property = "attempt_count"),
+        @Result(column = "total_score", property = "total_score"),
+        @Result(column = "total_max_score", property = "total_max_score"),
+        @Result(column = "score_rate", property = "score_rate")
+    })
+    List<KnowledgeStat> statistics(@Param("userid") Long userid);
 }

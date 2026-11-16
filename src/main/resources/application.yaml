@@ -10,7 +10,7 @@ spring:
             password: admin123
             roles: admin
     datasource:
-        url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:selflearning}?${DB_PARAMETERS:useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true}
+        url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:selflearning}?${DB_PARAMETERS:useSSL=false&serverTimezone=Asia/Shanghai&forceConnectionTimeZoneToSession=true&allowPublicKeyRetrieval=true}
         username: ${DB_USERNAME}
         password: ${DB_PASSWORD}
         driver-class-name: com.mysql.cj.jdbc.Driver
