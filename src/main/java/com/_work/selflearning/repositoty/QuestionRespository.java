@@ -55,7 +55,8 @@ public class QuestionRespository {
     private final SearchSyncMapper searchSyncMapper;
     private final ESRepo esRepo;
     private final MinioRepo minioRepo;
-    private final ObjectMapper objectMapper;
+    /** Spring Boot 4 只把 Jackson 3 注册成 bean，这里处理的是库里的 JSON 字符串，沿用 Jackson 2（与 QuestionContent 一致）。 */
+    private static final ObjectMapper JSON = new ObjectMapper();
     /**
      * 提交后回调里写库必须显式开新事务：此时连接仍绑在已提交的事务上（autocommit 还是 false），
      * 直接调 mapper 的 INSERT 没有事务管理器负责提交，可能被静默丢弃。
@@ -70,7 +71,6 @@ public class QuestionRespository {
                                SearchSyncMapper searchSyncMapper,
                                ESRepo esRepo,
                                MinioRepo minioRepo,
-                               ObjectMapper objectMapper,
                                PlatformTransactionManager transactionManager) {
         this.questionMapper = questionMapper;
         this.labelMapper = labelMapper;
@@ -80,7 +80,6 @@ public class QuestionRespository {
         this.searchSyncMapper = searchSyncMapper;
         this.esRepo = esRepo;
         this.minioRepo = minioRepo;
-        this.objectMapper = objectMapper;
         this.requiresNew = new TransactionTemplate(transactionManager);
         this.requiresNew.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
@@ -108,6 +107,11 @@ public class QuestionRespository {
     /** 把 image_keys 的 JSON 数组转成可直接给前端的预签名 URL 列表。 */
     public List<String> imageUrls(String imageKeysJson) throws Exception {
         return minioRepo.getPresignedUrls(imageKeys(imageKeysJson));
+    }
+
+    /** 单个 object key 换预签名 URL。 */
+    public String imageUrl(String key) throws Exception {
+        return minioRepo.getPresignedUrl(key);
     }
 
     // ---------------- 上传批次 ----------------
@@ -155,6 +159,26 @@ public class QuestionRespository {
 
     public QuestionAnswerEntity getAnswer(Long questionId) {
         return questionMapper.getQuestionAnswer(questionId);
+    }
+
+    /**
+     * 保存答案：没有就插入，有就覆盖并让 version 自增。
+     * imageKeysJson 传 null 表示保留原图片，只有显式传空数组才是清空。
+     */
+    @Transactional
+    public void saveAnswer(Long questionId, String content, String imageKeysJson) {
+        QuestionAnswerEntity existing = questionMapper.getQuestionAnswer(questionId);
+        QuestionAnswerEntity answer = new QuestionAnswerEntity();
+        answer.question_id = questionId;
+        answer.content = content;
+        answer.image_keys = imageKeysJson != null
+                ? imageKeysJson
+                : (existing == null ? null : existing.image_keys);
+        if (existing == null) {
+            questionMapper.newQuestionAnswer(answer);
+        } else {
+            questionMapper.updateQuestionAnswer(answer);
+        }
     }
 
     /** status 传 null 表示不按解决状态过滤。 */
@@ -379,7 +403,7 @@ public class QuestionRespository {
             return List.of();
         }
         try {
-            List<String> keys = objectMapper.readValue(imageKeysJson, new TypeReference<List<String>>() {
+            List<String> keys = JSON.readValue(imageKeysJson, new TypeReference<List<String>>() {
             });
             return keys == null ? List.of() : keys;
         } catch (Exception e) {

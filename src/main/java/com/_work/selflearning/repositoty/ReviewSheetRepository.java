@@ -49,20 +49,19 @@ public class ReviewSheetRepository {
     private final AnswerRecordMapper answerRecordMapper;
     private final QuestionStatMapper questionStatMapper;
     private final MinioRepo minioRepo;
-    private final ObjectMapper objectMapper;
+    /** Spring Boot 4 只把 Jackson 3 注册成 bean，这里解析的是库里的 JSON 字符串，沿用 Jackson 2。 */
+    private static final ObjectMapper JSON = new ObjectMapper();
 
     public ReviewSheetRepository(ReviewSheetMapper reviewSheetMapper,
                                  QuestionMapper questionMapper,
                                  AnswerRecordMapper answerRecordMapper,
                                  QuestionStatMapper questionStatMapper,
-                                 MinioRepo minioRepo,
-                                 ObjectMapper objectMapper) {
+                                 MinioRepo minioRepo) {
         this.reviewSheetMapper = reviewSheetMapper;
         this.questionMapper = questionMapper;
         this.answerRecordMapper = answerRecordMapper;
         this.questionStatMapper = questionStatMapper;
         this.minioRepo = minioRepo;
-        this.objectMapper = objectMapper;
     }
 
     // ---------------- 生成 ----------------
@@ -257,7 +256,7 @@ public class ReviewSheetRepository {
             return List.of();
         }
         try {
-            List<String> keys = objectMapper.readValue(imageKeysJson, new TypeReference<List<String>>() {
+            List<String> keys = JSON.readValue(imageKeysJson, new TypeReference<List<String>>() {
             });
             return keys == null ? List.of() : keys;
         } catch (Exception e) {
