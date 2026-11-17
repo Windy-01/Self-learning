@@ -115,14 +115,22 @@ public interface LabellMapper {
     int moveQuestionTags(@Param("from_tag_id") Long from_tag_id, @Param("to_tag_id") Long to_tag_id);
 
     /**
-     * 每个标签下当前学生的题目数量（管理端统计）。
-     * 只统计挂了题目的标签，没有题目的标签不出现在结果里。
+     * 每个标签下当前学生的题目数、已作答题目数与通过率。
+     *
+     * 只统计挂了题目的标签，没有题目的标签不出现在结果里；
+     * questionstat 主键是 (userid, question_id)，一题最多一行，所以 LEFT JOIN 不会放大 question_count。
+     * 没有任何已评分作答时 score_rate 为 null（NULLIF 防除零），前端据此显示「未练习」而不是 0%。
      */
     @Select("""
-        SELECT t.tag_id, t.name, COUNT(DISTINCT qt.question_id) AS question_count
+        SELECT t.tag_id,
+               t.name,
+               COUNT(DISTINCT qt.question_id)                              AS question_count,
+               COUNT(DISTINCT qs.question_id)                              AS attempted_count,
+               SUM(qs.total_score) / NULLIF(SUM(qs.total_max_score), 0)    AS score_rate
         FROM `tag` t
         JOIN `questiontag` qt ON qt.tag_id = t.tag_id
         JOIN `question` q ON q.question_id = qt.question_id AND q.userid = #{userid}
+        LEFT JOIN `questionstat` qs ON qs.question_id = qt.question_id AND qs.userid = #{userid}
         WHERE t.userid = #{userid} OR t.userid = 0
         GROUP BY t.tag_id, t.name
         ORDER BY question_count DESC, t.tag_id
@@ -130,7 +138,9 @@ public interface LabellMapper {
     @Results(id = "labelStatResult", value = {
         @Result(column = "tag_id", property = "tag_id"),
         @Result(column = "name", property = "name"),
-        @Result(column = "question_count", property = "question_count")
+        @Result(column = "question_count", property = "question_count"),
+        @Result(column = "attempted_count", property = "attempted_count"),
+        @Result(column = "score_rate", property = "score_rate")
     })
     List<LabelStat> statistics(@Param("userid") Long userid);
 }

@@ -13,6 +13,7 @@ import org.apache.ibatis.annotations.Results;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
+import com._work.selflearning.entity.LearningStat;
 import com._work.selflearning.entity.QuestionAnswerEntity;
 import com._work.selflearning.entity.QuestionBatchEntity;
 import com._work.selflearning.entity.QuestionEntity;
@@ -229,4 +230,37 @@ public interface QuestionMapper {
     /** 批次删除只删批次记录；question.source_batch_id 允许悬空，题目本身不受影响。 */
     @Delete("DELETE FROM `questionbatch` WHERE source_batch_id = #{source_batch_id} AND userid = #{userid}")
     int deleteQuestionBatch(@Param("userid") Long userid, @Param("source_batch_id") Long source_batch_id);
+
+    // ---------------- 聚合 ----------------
+
+    /**
+     * 学情总览：题目总数、已解决/未解决、已作答题目数、作答次数与总体得分率。
+     *
+     * questionstat 主键是 (userid, question_id)，一题最多一行，所以 LEFT JOIN 不会让 COUNT(*) 变大。
+     * 一个题目都没有时仍返回一行：计数为 0，score_rate 为 null。
+     */
+    @Select("""
+        SELECT COUNT(*)                                                             AS total_questions,
+               IFNULL(SUM(CASE WHEN q.status = 'resolved'   THEN 1 ELSE 0 END), 0)  AS resolved_count,
+               IFNULL(SUM(CASE WHEN q.status = 'unresolved' THEN 1 ELSE 0 END), 0)  AS unresolved_count,
+               COUNT(qs.question_id)                                                AS attempted_questions,
+               IFNULL(SUM(qs.attempt_count), 0)                                     AS attempt_count,
+               IFNULL(SUM(qs.total_score), 0)                                       AS total_score,
+               IFNULL(SUM(qs.total_max_score), 0)                                   AS total_max_score,
+               SUM(qs.total_score) / NULLIF(SUM(qs.total_max_score), 0)             AS score_rate
+        FROM `question` q
+        LEFT JOIN `questionstat` qs ON qs.question_id = q.question_id AND qs.userid = #{userid}
+        WHERE q.userid = #{userid}
+        """)
+    @Results(id = "learningStatResult", value = {
+        @Result(column = "total_questions", property = "total_questions"),
+        @Result(column = "resolved_count", property = "resolved_count"),
+        @Result(column = "unresolved_count", property = "unresolved_count"),
+        @Result(column = "attempted_questions", property = "attempted_questions"),
+        @Result(column = "attempt_count", property = "attempt_count"),
+        @Result(column = "total_score", property = "total_score"),
+        @Result(column = "total_max_score", property = "total_max_score"),
+        @Result(column = "score_rate", property = "score_rate")
+    })
+    LearningStat learningStatistics(@Param("userid") Long userid);
 }

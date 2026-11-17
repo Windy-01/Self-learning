@@ -141,6 +141,10 @@ public interface KnowledgeMapper {
      *
      * 只统计当前学生的题目（q.userid）与该学生的统计行（qs.userid），
      * 没有作答记录的知识点也会出现，score_rate 为 null 表示还没做过。
+     *
+     * 注意：ORDER BY 里必须重复聚合表达式，不能写别名 score_rate —— 别名与 questionstat.score_rate
+     * 同名列冲突时，表达式内（score_rate IS NULL）会解析成 qs.score_rate 列，
+     * 在 only_full_group_by 下直接报 "not in GROUP BY clause"。
      */
     @Select("""
         SELECT kp.knowledge_point_id,
@@ -156,7 +160,8 @@ public interface KnowledgeMapper {
         LEFT JOIN `questionstat` qs ON qs.question_id = qkp.question_id AND qs.userid = #{userid}
         WHERE kp.userid = #{userid} OR kp.userid = 0
         GROUP BY kp.knowledge_point_id, kp.name
-        ORDER BY score_rate IS NULL, score_rate ASC
+        ORDER BY SUM(qs.total_score) / NULLIF(SUM(qs.total_max_score), 0) IS NULL,
+                 SUM(qs.total_score) / NULLIF(SUM(qs.total_max_score), 0) ASC
         """)
     @Results(id = "knowledgeStatResult", value = {
         @Result(column = "knowledge_point_id", property = "knowledge_point_id"),

@@ -15,6 +15,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import com._work.selflearning.entity.AnswerRecordEntity;
 import com._work.selflearning.entity.KnowledgePointEntity;
+import com._work.selflearning.entity.LearningStat;
 import com._work.selflearning.entity.QuestionAnswerEntity;
 import com._work.selflearning.entity.QuestionBatchEntity;
 import com._work.selflearning.entity.QuestionContent;
@@ -345,15 +346,23 @@ public class QuestionRespository {
         return questionStatMapper.getQuestionStat(userid, questionId);
     }
 
+    /** 学情总览聚合（题目 + 统计两表），供统计接口使用。 */
+    public LearningStat learningStatistics(Long userid) {
+        return questionMapper.learningStatistics(userid);
+    }
+
     // ---------------- 内部 ----------------
 
-    /** 事务提交后同步 ES；失败记录待重试任务，不抛给调用方。 */
+    /** 事务提交后同步 ES；成功则清掉该题遗留的待重试记录，失败则记录待重试任务，不抛给调用方。 */
     private void syncUpsert(Long userid, Long questionId, String contentJson) {
         try {
             QuestionContent content = new QuestionContent(contentJson);
             content.setQuestion_id(questionId);
             content.setUserid(userid);
             esRepo.upload(content);
+            // 索引已是最新内容，之前积压的 pending/failed 行再重放只会写入旧数据
+            requiresNew.executeWithoutResult(status ->
+                    searchSyncMapper.deleteSearchSyncsByQuestion(questionId));
         } catch (Exception e) {
             log.warn("ES 索引同步失败 question_id={} 原因={}", questionId, e.getMessage());
             enqueueSync(questionId, "upsert", e.getMessage());

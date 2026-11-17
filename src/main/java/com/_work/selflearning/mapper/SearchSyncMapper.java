@@ -25,8 +25,8 @@ import com._work.selflearning.entity.SearchSyncEntity;
 public interface SearchSyncMapper {
 
     @Insert("""
-        INSERT INTO `searchsync`(question_id, operation, status)
-        VALUES(#{question_id}, #{operation}, IFNULL(#{status}, 'pending'))
+        INSERT INTO `searchsync`(question_id, operation, status, last_error)
+        VALUES(#{question_id}, #{operation}, IFNULL(#{status}, 'pending'), #{last_error})
         """)
     @Options(useGeneratedKeys = true, keyProperty = "sync_id")
     int newSearchSync(SearchSyncEntity entity);

@@ -32,7 +32,8 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @Repository
 public class ESRepo {
-    private static final String QuestionContentIndex = "selfLearningQuestionContentIndex";
+    /** ES 索引名必须全小写，含大写会被 ES 拒绝（invalid_index_name_exception）。 */
+    private static final String INDEX = "selflearning_question_content";
 
     /** 题干字段用 text 参与相关性打分，userid/type 用 keyword/long 只做精确过滤。 */
     private static final String MAPPING = """
@@ -64,18 +65,18 @@ public class ESRepo {
 
     /** 索引不存在时按约定 mapping 创建；已存在则不动（不会覆盖已有数据）。 */
     public void ensureIndex() throws Exception {
-        if (es.indices().exists(e -> e.index(QuestionContentIndex)).value()) {
+        if (es.indices().exists(e -> e.index(INDEX)).value()) {
             return;
         }
-        es.indices().create(c -> c.index(QuestionContentIndex)
+        es.indices().create(c -> c.index(INDEX)
                 .mappings(m -> m.withJson(new StringReader(MAPPING))));
-        log.info("已创建 ES 索引: {}", QuestionContentIndex);
+        log.info("已创建 ES 索引: {}", INDEX);
     }
 
     /** 全量重建用：删掉索引再按约定 mapping 重建，之后需要重新灌数据。 */
     public void recreateIndex() throws Exception {
-        if (es.indices().exists(e -> e.index(QuestionContentIndex)).value()) {
-            es.indices().delete(d -> d.index(QuestionContentIndex));
+        if (es.indices().exists(e -> e.index(INDEX)).value()) {
+            es.indices().delete(d -> d.index(INDEX));
         }
         ensureIndex();
     }
@@ -85,7 +86,7 @@ public class ESRepo {
     /** 按 question_id 写入（已存在则整篇覆盖），题目新增/修改后调用。 */
     public void upload(QuestionContent content) throws Exception {
         IndexResponse res = es.index(i -> i
-            .index(QuestionContentIndex)
+            .index(INDEX)
             .id(content.getQuestion_id().toString())
             .document(content)
         );
@@ -99,7 +100,7 @@ public class ESRepo {
         List<BulkOperation> operations = new ArrayList<>(contents.size());
         for (QuestionContent content : contents) {
             operations.add(BulkOperation.of(o -> o.index(i -> i
-                .index(QuestionContentIndex)
+                .index(INDEX)
                 .id(content.getQuestion_id().toString())
                 .document(content))));
         }
@@ -117,7 +118,7 @@ public class ESRepo {
     /** 局部更新，只覆盖传入文档里带的字段；文档不存在时按整篇插入。 */
     public void update(QuestionContent content) throws Exception {
         UpdateResponse<QuestionContent> res = es.update(u -> u
-            .index(QuestionContentIndex)
+            .index(INDEX)
             .id(content.getQuestion_id().toString())
             .doc(content)
             .upsert(content),
@@ -128,7 +129,7 @@ public class ESRepo {
     /** 删除文档；文档不存在时 ES 返回 not_found，不抛异常。 */
     public void delete(String question_id) throws Exception {
         es.delete(d -> d
-            .index(QuestionContentIndex)
+            .index(INDEX)
             .id(question_id)
         );
     }
@@ -138,7 +139,7 @@ public class ESRepo {
     /** 取单篇文档，不存在返回 null（不抛异常，交给调用方决定语义）。 */
     public QuestionContent get(String question_id) throws Exception {
         GetResponse<QuestionContent> res = es.get(g -> g
-            .index(QuestionContentIndex)
+            .index(INDEX)
             .id(question_id),
             QuestionContent.class
         );
@@ -159,7 +160,7 @@ public class ESRepo {
         boolean hasKeyword = keyword != null && !keyword.isBlank();
 
         SearchResponse<QuestionContent> res = es.search(s -> s
-                .index(QuestionContentIndex)
+                .index(INDEX)
                 .from(from)
                 .size(safeSize)
                 .query(q -> q.bool(b -> {
